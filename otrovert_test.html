@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>이향인 테스트</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --ink: #222831;
+    --sub: #6b7280;
+    --line: #e3e6ea;
+    --accent: #3d5afe;
+    --accent-soft: #e8ecff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+                 "Malgun Gothic", "Noto Sans KR", "맑은 고딕", sans-serif;
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+  }
+  .wrap {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 24px 16px 64px;
+    min-height: 100vh;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 28px 24px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.04);
+  }
+  h1 { font-size: 1.6rem; margin: 0 0 12px; }
+  .lead { color: var(--sub); margin: 0 0 24px; font-size: .98rem; }
+  .lead b { color: var(--ink); }
+
+  button { font-family: inherit; cursor: pointer; }
+
+  .btn-primary {
+    width: 100%;
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    font-size: 1.05rem;
+    font-weight: 600;
+    padding: 14px;
+    border-radius: 12px;
+    transition: filter .15s;
+  }
+  .btn-primary:hover { filter: brightness(1.07); }
+
+  /* progress */
+  .progress-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .progress-text { font-size: .9rem; color: var(--sub); font-weight: 600; }
+  .bar { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; flex: 1; margin-left: 12px; }
+  .bar > i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+
+  .question {
+    font-size: 1.22rem;
+    font-weight: 700;
+    margin: 6px 0 22px;
+    word-break: keep-all;
+  }
+
+  .options { display: flex; flex-direction: column; gap: 10px; }
+  .opt {
+    display: block;
+    width: 100%;
+    text-align: center;
+    background: #fff;
+    border: 1.5px solid var(--line);
+    border-radius: 12px;
+    padding: 14px;
+    font-size: 1rem;
+    color: var(--ink);
+    transition: border-color .12s, background .12s;
+  }
+  .opt:hover { border-color: var(--accent); background: #fafbff; }
+  .opt.selected { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+
+  .nav { margin-top: 22px; display: flex; }
+  .btn-prev {
+    border: 1.5px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    padding: 11px 18px;
+    border-radius: 10px;
+    font-size: .95rem;
+    font-weight: 600;
+  }
+  .btn-prev:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .btn-prev:disabled { opacity: .4; cursor: default; }
+
+  /* result */
+  .result-label {
+    font-size: 2.2rem;
+    font-weight: 800;
+    margin: 8px 0 4px;
+  }
+  .result-label.han { color: var(--accent); }
+  .result-sub { color: var(--sub); margin: 0 0 20px; }
+  .score-box {
+    background: #f7f8fa;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 24px;
+  }
+  .score-row { display: flex; justify-content: space-between; font-size: .98rem; padding: 4px 0; }
+  .score-row .v { font-weight: 700; }
+  .hidden { display: none; }
+  .hint { font-size: .82rem; color: var(--sub); margin-top: 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 시작 화면 -->
+  <section id="start" class="card">
+    <h1>이향인 테스트</h1>
+    <p class="lead">
+      총 <b>40문항</b>, <b>7점 척도</b> 검사입니다. 각 문항에서 자신에게 가장 가까운 보기를 하나 고르면
+      자동으로 다음 문항으로 넘어갑니다. 모든 문항을 마치면 결과가 나옵니다.<br><br>
+      합계 <b>188점 이상</b>이면 <b>이향인</b>, 미만이면 <b>일반인</b>입니다.
+    </p>
+    <button class="btn-primary" id="startBtn">시작하기</button>
+  </section>
+
+  <!-- 문항 화면 -->
+  <section id="quiz" class="card hidden">
+    <div class="progress-row">
+      <span class="progress-text" id="progressText">1 / 40</span>
+      <span class="bar"><i id="bar"></i></span>
+    </div>
+    <div class="question" id="questionText"></div>
+    <div class="options" id="options"></div>
+    <div class="nav">
+      <button class="btn-prev" id="prevBtn">← 이전</button>
+    </div>
+  </section>
+
+  <!-- 결과 화면 -->
+  <section id="result" class="card hidden">
+    <div class="result-label" id="resultLabel"></div>
+    <p class="result-sub" id="resultSub"></p>
+    <div class="score-box">
+      <div class="score-row"><span>내 점수</span><span class="v" id="totalScore"></span></div>
+      <div class="score-row"><span>기준선</span><span class="v">188점 이상 = 이향인</span></div>
+      <div class="score-row"><span>점수 범위</span><span class="v">40 ~ 280점</span></div>
+    </div>
+    <button class="btn-primary" id="restartBtn">다시하기</button>
+    <p class="hint">문항 순서는 검사할 때마다 무작위로 섞입니다.</p>
+  </section>
+
+</div>
+
+<script>
+  // ── 데이터: 40문항 ───────────────────────────────────────────
+  // r(reverse)=true  → "매우 그렇다"=7점 (역채점, 점수 7→1)
+  // r=false          → "매우 그렇다"=1점 (정채점, 점수 1→7)
+  const QUESTIONS = [
+    { t: "나는 사람들이 많이 모인 곳에 있으면 외로움을 느낀다.", r: true },
+    { t: "내 삶에서 진정으로 가까운 사람은 극소수다.", r: true },
+    { t: "나는 파티를 즐기며 가능한 한 자주 참석한다.", r: false },
+    { t: "나는 혼자만의 시간이 많이 필요하다.", r: true },
+    { t: "슬플 때 나는 사람들이 곁에서 나를 위로해주길 바란다.", r: false },
+    { t: "나는 혼자 있는 것을 좋아한다. 나 자신이 최고의 친구다.", r: true },
+    { t: "나는 요즘 유행하는 인기 장소에 관한 소식을 가장 먼저 듣는다.", r: false },
+    { t: "나는 혼자 일하는 것을 좋아한다.", r: true },
+    { t: "나는 내 신념을 따르는 데 타인의 동의를 구하지 않는다.", r: true },
+    { t: "나는 조직화된 종교의 신자다.", r: false },
+    { t: "나는 소셜미디어를 자주 사용한다.", r: false },
+    { t: "숨길 것은 없지만, 내 삶은 되도록 남에게 드러내지 않고 싶다.", r: true },
+    { t: "나는 통념을 믿지 않는다. 그것은 집단 사고일 뿐이다.", r: true },
+    { t: "나는 사색을 하나의 활동으로 여긴다.", r: true },
+    { t: "나는 삶의 적극적 참여자가 아닌 관찰자다.", r: true },
+    { t: "나는 혼자 있는 것을 좋아하지 않는다.", r: false },
+    { t: "대부분의 사람이 내가 수줍음이 많다는 걸 모르는 것 같다.", r: true },
+    { t: "나는 밝은색 옷을 좋아한다. 그래야 군중 속에서 내가 두드러지기 때문이다.", r: false },
+    { t: "나는 주변 사람들로부터 관심받는 것을 좋아한다.", r: false },
+    { t: "다른 사람들의 의견은 내게 매우 중요하다.", r: false },
+    { t: "일하는 공간을 공유하면 아이디어를 나누기에 좋다고 생각한다.", r: false },
+    { t: "나는 다른 사람들이 내 의견에 동의할 때 기분이 좋다.", r: false },
+    { t: "나는 소수자가 되어도 개의치 않는다.", r: true },
+    { t: "나는 외부에서 주어진 생각을 따르기보다 내 삶을 이끌 나만의 철학을 세우는 편이다.", r: true },
+    { t: "나는 이해받기를 원한다.", r: false },
+    { t: "나는 가끔 내 생각이 두려울 때가 있다.", r: true },
+    { t: "나는 내 견해를 갖고 있으며 그것이 맞다고 생각한다.", r: true },
+    { t: "모든 질문에는 답이 있다고 생각한다.", r: false },
+    { t: "나는 어떤 생각이나 개념이든 스스로 검토해보기 전에는 받아들이지 않는다.", r: true },
+    { t: "나는 나 자신의 주인이어야 한다.", r: true },
+    { t: "모든 문제에는 가능한 여러 해결책이 있다고 생각한다.", r: true },
+    { t: "나는 선생님이나 상사는 언제나 옳다고 생각한다.", r: false },
+    { t: "나는 회의를 할 때 가장 좋은 아이디어가 떠오르곤 한다.", r: false },
+    { t: "나는 전문 분야 하나에만 집중하기보다 다방면에 관심이 많다.", r: true },
+    { t: "나는 스스로에게 의지한다. 타인에게 도움을 청하는 것은 내게 어려운 일이다.", r: true },
+    { t: "나에 관한 이야기를 공유할 때, 모든 세부 사항까지 정확히 전달하려 한다.", r: false },
+    { t: "진정한 지혜는 세대를 거쳐 내려오는 것뿐이라고 믿는다.", r: false },
+    { t: "나는 권위 있는 인물들을 깊이 존경한다.", r: false },
+    { t: "나는 새로운 생각을 좋아한다.", r: true },
+    { t: "나는 종종 스스로에게 질문을 던진다.", r: true }
+  ];
+
+  // 보기 라벨: 항상 같은 순서로 표시
+  const LABELS = ["매우 그렇다", "꽤 그렇다", "그렇다", "보통이다", "그렇지 않다", "꽤 그렇지 않다", "전혀 그렇지 않다"];
+  const PASS_SCORE = 188;
+  const MAX_SCORE = QUESTIONS.length * 7; // 280
+
+  // 보기 인덱스 i(0~6)에 대한 점수: 역채점이면 7-i, 정채점이면 i+1
+  function pointOf(reverse, i) {
+    return reverse ? 7 - i : i + 1;
+  }
+
+  // ── 상태 ────────────────────────────────────────────────────
+  let order = [];      // 섞인 문항 인덱스 배열
+  let answers = [];     // answers[pos] = 선택한 보기 인덱스(0~6) 또는 null
+  let current = 0;      // 현재 문항 위치(0~39)
+
+  // ── DOM ────────────────────────────────────────────────────
+  const $start = document.getElementById("start");
+  const $quiz = document.getElementById("quiz");
+  const $result = document.getElementById("result");
+  const $progressText = document.getElementById("progressText");
+  const $bar = document.getElementById("bar");
+  const $questionText = document.getElementById("questionText");
+  const $options = document.getElementById("options");
+  const $prevBtn = document.getElementById("prevBtn");
+
+  function show(section) {
+    $start.classList.add("hidden");
+    $quiz.classList.add("hidden");
+    $result.classList.add("hidden");
+    section.classList.remove("hidden");
+  }
+
+  // Fisher–Yates 셔플
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function startTest() {
+    order = shuffle(QUESTIONS.map((_, i) => i));
+    answers = new Array(QUESTIONS.length).fill(null);
+    current = 0;
+    show($quiz);
+    renderQuestion();
+  }
+
+  function renderQuestion() {
+    const q = QUESTIONS[order[current]];
+    const total = QUESTIONS.length;
+
+    $progressText.textContent = (current + 1) + " / " + total;
+    $bar.style.width = ((current + 1) / total * 100) + "%";
+    $questionText.textContent = q.t;
+
+    $options.innerHTML = "";
+    for (let i = 0; i < LABELS.length; i++) {
+      const btn = document.createElement("button");
+      btn.className = "opt" + (answers[current] === i ? " selected" : "");
+      btn.textContent = LABELS[i];
+      btn.addEventListener("click", () => choose(i));
+      $options.appendChild(btn);
+    }
+
+    $prevBtn.disabled = (current === 0);
+  }
+
+  function choose(i) {
+    answers[current] = i;
+    if (current < QUESTIONS.length - 1) {
+      current++;
+      renderQuestion();
+    } else {
+      showResult();
+    }
+  }
+
+  function goPrev() {
+    if (current > 0) {
+      current--;
+      renderQuestion();
+    }
+  }
+
+  function showResult() {
+    let total = 0;
+    for (let pos = 0; pos < QUESTIONS.length; pos++) {
+      const q = QUESTIONS[order[pos]];
+      total += pointOf(q.r, answers[pos]);
+    }
+
+    const isHan = total >= PASS_SCORE;
+    const $label = document.getElementById("resultLabel");
+    const $sub = document.getElementById("resultSub");
+    $label.textContent = isHan ? "이향인" : "일반인";
+    $label.className = "result-label" + (isHan ? " han" : "");
+    $sub.textContent = isHan
+      ? "188점 이상 — 당신은 이향인입니다."
+      : "188점 미만 — 당신은 일반인입니다.";
+    document.getElementById("totalScore").textContent = total + " / " + MAX_SCORE + "점";
+
+    show($result);
+  }
+
+  // ── 이벤트 ──────────────────────────────────────────────────
+  document.getElementById("startBtn").addEventListener("click", startTest);
+  document.getElementById("restartBtn").addEventListener("click", () => show($start));
+  $prevBtn.addEventListener("click", goPrev);
+</script>
+</body>
+</html>
