@@ -58,6 +58,19 @@
 
   button { font-family: inherit; cursor: pointer; }
 
+  .name-input {
+    width: 100%;
+    border: 1.5px solid var(--line);
+    border-radius: 12px;
+    padding: 13px 14px;
+    font-size: 1rem;
+    font-family: inherit;
+    color: var(--ink);
+    margin-bottom: 12px;
+  }
+  .name-input:focus { outline: none; border-color: var(--accent); }
+  .name-input.invalid { border-color: #e53935; }
+
   .btn-primary {
     width: 100%;
     border: none;
@@ -150,7 +163,9 @@
       자동으로 다음 문항으로 넘어갑니다. 모든 문항을 마치면 결과가 나옵니다.<br><br>
       합계 <b>188점 이상</b>이면 <b>이향인</b>, 미만이면 <b>일반인</b>입니다.
     </p>
+    <input class="name-input" id="nameInput" maxlength="20" placeholder="이름을 입력하세요" autocomplete="off">
     <button class="btn-primary" id="startBtn">시작하기</button>
+    <p class="hint">결과(이름·점수·IP)는 통계 목적으로 저장됩니다.</p>
   </section>
 
   <!-- 문항 화면 -->
@@ -238,10 +253,30 @@
     return reverse ? 7 - i : i + 1;
   }
 
+  // ── 결과 저장 (Supabase) ────────────────────────────────────
+  const SUPABASE_URL = "https://vozrlfbxtoetatfqxifr.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_lIUuacoa6Qfkc5f_3YOr_Q_o_AGm5yg";
+
+  // ip·completed_at은 서버(트리거)가 기록. 실패해도 결과 화면에는 영향 없음.
+  function saveResult(name, score, isHan) {
+    fetch(SUPABASE_URL + "/rest/v1/results", {
+      method: "POST",
+      headers: {
+        "apikey": SUPABASE_KEY,
+        "Content-Type": "application/json",
+        "Prefer": "return=minimal"
+      },
+      body: JSON.stringify({ name: name, score: score, is_otrovert: isHan })
+    }).then(res => {
+      if (!res.ok) console.error("결과 저장 실패: HTTP " + res.status);
+    }).catch(err => console.error("결과 저장 실패:", err));
+  }
+
   // ── 상태 ────────────────────────────────────────────────────
   let order = [];      // 섞인 문항 인덱스 배열
   let answers = [];     // answers[pos] = 선택한 보기 인덱스(0~6) 또는 null
   let current = 0;      // 현재 문항 위치(0~39)
+  let userName = "";    // 시작 화면에서 입력한 이름
 
   // ── DOM ────────────────────────────────────────────────────
   const $start = document.getElementById("start");
@@ -252,6 +287,7 @@
   const $questionText = document.getElementById("questionText");
   const $options = document.getElementById("options");
   const $prevBtn = document.getElementById("prevBtn");
+  const $nameInput = document.getElementById("nameInput");
 
   function show(section) {
     $start.classList.add("hidden");
@@ -270,6 +306,12 @@
   }
 
   function startTest() {
+    userName = $nameInput.value.trim();
+    if (!userName) {
+      $nameInput.classList.add("invalid");
+      $nameInput.focus();
+      return;
+    }
     order = shuffle(QUESTIONS.map((_, i) => i));
     answers = new Array(QUESTIONS.length).fill(null);
     current = 0;
@@ -331,11 +373,13 @@
       : "188점 미만 — 당신은 일반인입니다.";
     document.getElementById("totalScore").textContent = total + " / " + MAX_SCORE + "점";
 
+    saveResult(userName, total, isHan);
     show($result);
   }
 
   // ── 이벤트 ──────────────────────────────────────────────────
   document.getElementById("startBtn").addEventListener("click", startTest);
+  $nameInput.addEventListener("input", () => $nameInput.classList.remove("invalid"));
   document.getElementById("restartBtn").addEventListener("click", () => show($start));
   $prevBtn.addEventListener("click", goPrev);
 </script>
