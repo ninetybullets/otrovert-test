@@ -165,7 +165,7 @@
     </p>
     <input class="name-input" id="nameInput" maxlength="20" placeholder="이름을 입력하세요" autocomplete="off">
     <button class="btn-primary" id="startBtn">시작하기</button>
-    <p class="hint">결과(이름·점수·IP)는 통계 목적으로 저장됩니다.</p>
+    <p class="hint">결과(이름·점수·문항별 응답·소요 시간·유입 경로·기기 정보·IP)는 통계 목적으로 저장됩니다.</p>
   </section>
 
   <!-- 문항 화면 -->
@@ -257,8 +257,21 @@
   const SUPABASE_URL = "https://vozrlfbxtoetatfqxifr.supabase.co";
   const SUPABASE_KEY = "sb_publishable_lIUuacoa6Qfkc5f_3YOr_Q_o_AGm5yg";
 
-  // ip·completed_at은 서버(트리거)가 기록. 실패해도 결과 화면에는 영향 없음.
-  function saveResult(name, score, isHan) {
+  // 같은 브라우저의 재응시 구분용 익명 ID (localStorage 차단 시 null)
+  function getClientId() {
+    try {
+      let id = localStorage.getItem("otrovert_client_id");
+      if (!id) {
+        id = crypto.randomUUID();
+        localStorage.setItem("otrovert_client_id", id);
+      }
+      return id;
+    } catch (e) { return null; }
+  }
+
+  // ip·completed_at·user_agent는 서버(트리거)가 기록. 실패해도 결과 화면에는 영향 없음.
+  // 실패 시 2초 후 1회만 재시도.
+  function saveResult(payload, isRetry) {
     fetch(SUPABASE_URL + "/rest/v1/results", {
       method: "POST",
       headers: {
@@ -266,10 +279,13 @@
         "Content-Type": "application/json",
         "Prefer": "return=minimal"
       },
-      body: JSON.stringify({ name: name, score: score, is_otrovert: isHan })
+      body: JSON.stringify(payload)
     }).then(res => {
-      if (!res.ok) console.error("결과 저장 실패: HTTP " + res.status);
-    }).catch(err => console.error("결과 저장 실패:", err));
+      if (!res.ok) throw new Error("HTTP " + res.status);
+    }).catch(err => {
+      console.error("결과 저장 실패:", err);
+      if (!isRetry) setTimeout(() => saveResult(payload, true), 2000);
+    });
   }
 
   // ── 상태 ────────────────────────────────────────────────────
@@ -277,6 +293,7 @@
   let answers = [];     // answers[pos] = 선택한 보기 인덱스(0~6) 또는 null
   let current = 0;      // 현재 문항 위치(0~39)
   let userName = "";    // 시작 화면에서 입력한 이름
+  let startedAt = 0;    // 검사 시작 시각(ms)
 
   // ── DOM ────────────────────────────────────────────────────
   const $start = document.getElementById("start");
@@ -315,6 +332,7 @@
     order = shuffle(QUESTIONS.map((_, i) => i));
     answers = new Array(QUESTIONS.length).fill(null);
     current = 0;
+    startedAt = Date.now();
     show($quiz);
     renderQuestion();
   }
@@ -358,9 +376,12 @@
 
   function showResult() {
     let total = 0;
+    // answersByQuestion[원래 문항 인덱스] = 선택값 1~7 (1=매우 그렇다, 역채점 전 원값)
+    const answersByQuestion = new Array(QUESTIONS.length).fill(null);
     for (let pos = 0; pos < QUESTIONS.length; pos++) {
       const q = QUESTIONS[order[pos]];
       total += pointOf(q.r, answers[pos]);
+      answersByQuestion[order[pos]] = answers[pos] + 1;
     }
 
     const isHan = total >= PASS_SCORE;
@@ -373,7 +394,17 @@
       : "188점 미만 — 당신은 일반인입니다.";
     document.getElementById("totalScore").textContent = total + " / " + MAX_SCORE + "점";
 
-    saveResult(userName, total, isHan);
+    saveResult({
+      name: userName,
+      score: total,
+      is_otrovert: isHan,
+      answers: answersByQuestion,
+      duration_seconds: Math.round((Date.now() - startedAt) / 1000),
+      referrer: document.referrer || null,
+      share_from: new URLSearchParams(location.search).get("from"),
+      screen: screen.width + "x" + screen.height,
+      client_id: getClientId()
+    });
     show($result);
   }
 
